@@ -1,0 +1,71 @@
+name: Build Dawn of Legends 3D APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Generate Release Signing Keystore
+        working-directory: dawn-of-legends-apk
+        run: |
+          keytool -genkeypair -v \
+            -keystore release.jks \
+            -storetype PKCS12 \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -alias dawnkey \
+            -storepass dawnoflegends3d \
+            -keypass dawnoflegends3d \
+            -dname "CN=Hendro Atmoko, OU=DawnOfLegends3D, O=Hendro Atmoko, L=Indonesia, C=ID"
+
+      - name: Build Signed Release APK
+        working-directory: dawn-of-legends-apk
+        run: gradle assembleRelease --no-daemon
+
+      - name: Prepare DawnOfLegends3D.apk
+        working-directory: dawn-of-legends-apk
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk ../DawnOfLegends3D.apk
+          ls -lh ../DawnOfLegends3D.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DawnOfLegends3D-APK
+          path: DawnOfLegends3D.apk
+          retention-days: 90
+
+      - name: Publish Direct Download Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: Dawn of Legends 3D (APK v1.0.0)
+          body: |
+            **Dawn of Legends 3D — Android Fullscreen Landscape APK**
+            - **Pembuat Game:** Hendro Atmoko
+            - **Auto-Update Live:** Memuat langsung `https://game2dbastion.blogspot.com/` — setiap revisi game di Blogger otomatis aktif tanpa perlu install ulang APK!
+            - Unduh langsung file **`DawnOfLegends3D.apk`** di bawah lalu install di HP Android Anda.
+          files: DawnOfLegends3D.apk
